@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 
 const NATIONAL_SUMMARY = {
   hmdProportion: 0.776,
@@ -30,122 +30,16 @@ const DEPARTMENTS_DATA = [
   { department: "Flores", proportion: 0.6636569, se: 0.044876966, ciLow: 0.5756980, ciHigh: 0.7516157, profile: "Outlier / mayor error estándar" },
 ];
 
-const URUGUAY_MAP_SHAPES = [
-  {
-    department: "Artigas",
-    labelX: 145,
-    labelY: 56,
-    points: "88,42 152,20 198,64 166,92 84,84",
-  },
-  {
-    department: "Salto",
-    labelX: 138,
-    labelY: 118,
-    points: "84,84 166,92 192,144 74,148",
-  },
-  {
-    department: "Rivera",
-    labelX: 238,
-    labelY: 118,
-    points: "198,64 282,118 256,162 192,144 166,92",
-  },
-  {
-    department: "Paysandú",
-    labelX: 134,
-    labelY: 182,
-    points: "74,148 192,144 184,214 68,214",
-  },
-  {
-    department: "Tacuarembó",
-    labelX: 230,
-    labelY: 194,
-    points: "192,144 256,162 284,234 184,236 184,214",
-  },
-  {
-    department: "Cerro Largo",
-    labelX: 326,
-    labelY: 204,
-    points: "282,118 378,194 344,248 284,234 256,162",
-  },
-  {
-    department: "Río Negro",
-    labelX: 114,
-    labelY: 252,
-    points: "68,214 184,214 176,282 58,284",
-  },
-  {
-    department: "Durazno",
-    labelX: 218,
-    labelY: 266,
-    points: "184,236 284,234 274,292 176,282",
-  },
-  {
-    department: "Treinta y Tres",
-    labelX: 326,
-    labelY: 274,
-    points: "284,234 344,248 372,294 274,292",
-  },
-  {
-    department: "Soriano",
-    labelX: 98,
-    labelY: 318,
-    points: "58,284 142,282 142,350 64,352",
-  },
-  {
-    department: "Flores",
-    labelX: 168,
-    labelY: 318,
-    points: "142,282 196,284 196,350 142,350",
-  },
-  {
-    department: "Florida",
-    labelX: 232,
-    labelY: 328,
-    points: "196,284 274,292 262,368 196,368 196,350",
-  },
-  {
-    department: "Lavalleja",
-    labelX: 294,
-    labelY: 334,
-    points: "274,292 324,294 322,376 262,368",
-  },
-  {
-    department: "Rocha",
-    labelX: 356,
-    labelY: 344,
-    points: "324,294 372,294 394,368 338,396 322,376",
-  },
-  {
-    department: "Colonia",
-    labelX: 102,
-    labelY: 382,
-    points: "64,352 146,350 146,412 76,408",
-  },
-  {
-    department: "San José",
-    labelX: 172,
-    labelY: 384,
-    points: "146,350 196,350 196,416 146,412",
-  },
-  {
-    department: "Canelones",
-    labelX: 234,
-    labelY: 392,
-    points: "196,368 268,368 268,416 218,416 196,404",
-  },
-  {
-    department: "Montevideo",
-    labelX: 204,
-    labelY: 422,
-    points: "196,404 218,416 212,432 192,428",
-  },
-  {
-    department: "Maldonado",
-    labelX: 302,
-    labelY: 396,
-    points: "268,368 322,376 338,396 306,424 268,416",
-  },
-];
+const GEOJSON_URL =
+  "https://raw.githubusercontent.com/alotropico/uruguay.geo/master/uruguay.geojson";
+
+function normalizeName(str = "") {
+  return str
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+}
 
 function clampProb(p) {
   return Math.min(Math.max(p, 0.0001), 0.9999);
@@ -161,29 +55,103 @@ function toOdds(p) {
   return c / (1 - c);
 }
 
-function getViridisLikeColor(proportion) {
-  // Escala continua inspirada en el gráfico R (amarillo en ~66% -> verde/turquesa -> violeta oscuro en ~88%)
-  const minP = 0.663;
-  const maxP = 0.881;
+function getColorByProportion(proportion) {
+  const minP = 0.6636;
+  const maxP = 0.8802;
   const t = Math.min(Math.max((proportion - minP) / (maxP - minP), 0), 1);
 
-  if (t < 0.25) {
-    return "#fde725"; // ~66% - 71% (Flores)
-  }
-  if (t < 0.45) {
-    return "#5ec962"; // ~72% - 76% (Montevideo, Rocha, Durazno)
-  }
-  if (t < 0.65) {
-    return "#21918c"; // ~77% - 80% (San José, Rivera, Lavalleja, Canelones, Río Negro)
-  }
-  if (t < 0.85) {
-    return "#3b528b"; // ~81% - 84.5% (Treinta y Tres, Colonia, Salto, Artigas, Paysandú, Tacuarembó, Florida, Cerro Largo)
-  }
-  return "#440154"; // >85% (Maldonado, Soriano)
+  if (t < 0.2) return "#fde725";
+  if (t < 0.42) return "#5ec962";
+  if (t < 0.65) return "#21918c";
+  if (t < 0.88) return "#3b528b";
+  return "#440154";
 }
 
-function getTextColorForFill(proportion) {
+function getTextColor(proportion) {
   return proportion >= 0.76 ? "#ffffff" : "#0f172a";
+}
+
+function extractRings(geometry) {
+  if (!geometry) return [];
+  if (geometry.type === "Polygon") {
+    return geometry.coordinates;
+  }
+  if (geometry.type === "MultiPolygon") {
+    return geometry.coordinates.flat();
+  }
+  return [];
+}
+
+function computeBounds(features) {
+  let minLon = Infinity;
+  let maxLon = -Infinity;
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+
+  features.forEach((f) => {
+    const rings = extractRings(f.geometry);
+    rings.forEach((ring) => {
+      ring.forEach(([lon, lat]) => {
+        if (typeof lon === "number" && typeof lat === "number") {
+          if (lon < minLon) minLon = lon;
+          if (lon > maxLon) maxLon = lon;
+          if (lat < minLat) minLat = lat;
+          if (lat > maxLat) maxLat = lat;
+        }
+      });
+    });
+  });
+
+  return { minLon, maxLon, minLat, maxLat };
+}
+
+function projectPoint([lon, lat], bounds, width = 520, height = 540, pad = 24) {
+  const lonSpan = bounds.maxLon - bounds.minLon || 1;
+  const latSpan = bounds.maxLat - bounds.minLat || 1;
+  const scale = Math.min((width - pad * 2) / lonSpan, (height - pad * 2) / latSpan);
+
+  const mapWidth = lonSpan * scale;
+  const mapHeight = latSpan * scale;
+  const offsetX = (width - mapWidth) / 2;
+  const offsetY = (height - mapHeight) / 2;
+
+  const x = offsetX + (lon - bounds.minLon) * scale;
+  const y = offsetY + (bounds.maxLat - lat) * scale;
+  return [x, y];
+}
+
+function buildPathAndCentroid(geometry, bounds) {
+  const rings = extractRings(geometry);
+  let d = "";
+  let bestArea = -1;
+  let centroid = [260, 270];
+
+  rings.forEach((ring) => {
+    if (!ring.length) return;
+    let ringArea = 0;
+    let cx = 0;
+    let cy = 0;
+
+    ring.forEach(([lon, lat], idx) => {
+      const [x, y] = projectPoint([lon, lat], bounds);
+      d += `${idx === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)} `;
+      cx += x;
+      cy += y;
+      if (idx > 0) {
+        const [px, py] = projectPoint(ring[idx - 1], bounds);
+        ringArea += px * y - x * py;
+      }
+    });
+    d += "Z ";
+
+    const absArea = Math.abs(ringArea) / 2;
+    if (absArea > bestArea && ring.length > 0) {
+      bestArea = absArea;
+      centroid = [cx / ring.length, cy / ring.length];
+    }
+  });
+
+  return { d, centroid };
 }
 
 export default function HogaresMipyme2025() {
@@ -192,30 +160,77 @@ export default function HogaresMipyme2025() {
   const [deptA, setDeptA] = useState("Soriano");
   const [deptB, setDeptB] = useState("Montevideo");
   const [hoveredDept, setHoveredDept] = useState(null);
+  const [geoFeatures, setGeoFeatures] = useState([]);
+  const [mapStatus, setMapStatus] = useState("loading");
 
-  const deptByName = useMemo(() => {
+  useEffect(() => {
+    let active = true;
+    fetch(GEOJSON_URL)
+      .then((res) => {
+        if (!res.ok) throw new Error("No se pudo cargar GeoJSON");
+        return res.json();
+      })
+      .then((geojson) => {
+        if (!active) return;
+        const features = Array.isArray(geojson?.features) ? geojson.features : [];
+        setGeoFeatures(features);
+        setMapStatus(features.length > 0 ? "ready" : "error");
+      })
+      .catch(() => {
+        if (active) setMapStatus("error");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const deptByNorm = useMemo(() => {
     const map = {};
     DEPARTMENTS_DATA.forEach((d) => {
-      map[d.department] = d;
+      map[normalizeName(d.department)] = d;
     });
     return map;
   }, []);
 
+  const projectedFeatures = useMemo(() => {
+    if (!geoFeatures.length) return [];
+    const bounds = computeBounds(geoFeatures);
+    return geoFeatures.map((feature, idx) => {
+      const props = feature.properties || {};
+      const rawName =
+        props.NOMBRE ||
+        props.nombre ||
+        props.NAME_1 ||
+        props.name ||
+        props.departamento ||
+        props.DEPTO ||
+        `Depto ${idx + 1}`;
+      const matched = deptByNorm[normalizeName(rawName)];
+      const deptName = matched ? matched.department : rawName;
+      const { d, centroid } = buildPathAndCentroid(feature.geometry, bounds);
+      return {
+        id: `${deptName}-${idx}`,
+        deptName,
+        data: matched || null,
+        d,
+        centroid,
+      };
+    });
+  }, [geoFeatures, deptByNorm]);
+
   const sortedDepartments = useMemo(() => {
     const query = filterText.trim().toLowerCase();
     const filtered = DEPARTMENTS_DATA.filter(
-      (d) => !query || d.department.toLowerCase().includes(query) || d.profile.toLowerCase().includes(query)
+      (d) =>
+        !query ||
+        d.department.toLowerCase().includes(query) ||
+        d.profile.toLowerCase().includes(query)
     );
     const copy = [...filtered];
-    if (sortBy === "proportion_desc") {
-      copy.sort((a, b) => b.proportion - a.proportion);
-    } else if (sortBy === "proportion_asc") {
-      copy.sort((a, b) => a.proportion - b.proportion);
-    } else if (sortBy === "se_desc") {
-      copy.sort((a, b) => b.se - a.se);
-    } else if (sortBy === "name_asc") {
-      copy.sort((a, b) => a.department.localeCompare(b.department, "es"));
-    }
+    if (sortBy === "proportion_desc") copy.sort((a, b) => b.proportion - a.proportion);
+    else if (sortBy === "proportion_asc") copy.sort((a, b) => a.proportion - b.proportion);
+    else if (sortBy === "se_desc") copy.sort((a, b) => b.se - a.se);
+    else if (sortBy === "name_asc") copy.sort((a, b) => a.department.localeCompare(b.department, "es"));
     return copy;
   }, [sortBy, filterText]);
 
@@ -228,7 +243,12 @@ export default function HogaresMipyme2025() {
     [deptB]
   );
 
-  const activeMapDept = hoveredDept ? deptByName[hoveredDept] : itemA;
+  const activeMapDept = useMemo(() => {
+    if (hoveredDept) {
+      return DEPARTMENTS_DATA.find((d) => d.department === hoveredDept) || itemA;
+    }
+    return itemA;
+  }, [hoveredDept, itemA]);
 
   const oddsA = toOdds(itemA.proportion);
   const oddsB = toOdds(itemB.proportion);
@@ -288,72 +308,91 @@ export default function HogaresMipyme2025() {
         </header>
 
         <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
-            <div>
-              <h2 className="text-lg font-bold text-slate-900">
-                1. Mapa Departamental de Uruguay (Proporción HMD)
-              </h2>
-              <p className="text-sm text-slate-600">
-                Pasá el cursor sobre un departamento para ver su intervalo de confianza o hacé clic para cargarlo como Depto A en el comparador.
-              </p>
-            </div>
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">
+              1. Mapa Departamental de Uruguay (Proporción HMD)
+            </h2>
+            <p className="text-sm text-slate-600">
+              Pasá el cursor sobre un departamento para ver su intervalo de confianza o hacé clic para cargarlo como Depto A en el comparador.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-            <div className="lg:col-span-7 flex justify-center bg-slate-50 rounded-xl border border-slate-200 p-4">
-              <svg
-                viewBox="0 0 440 460"
-                className="w-full max-w-md h-auto select-none"
-                role="img"
-                aria-label="Mapa departamental de Uruguay con proporciones HMD"
-              >
-                {URUGUAY_MAP_SHAPES.map((shape) => {
-                  const data = deptByName[shape.department];
-                  if (!data) return null;
-                  const isSelected = deptA === shape.department || deptB === shape.department;
-                  const isHovered = hoveredDept === shape.department;
-                  const fill = getViridisLikeColor(data.proportion);
-                  const textColor = getTextColorForFill(data.proportion);
+            <div className="lg:col-span-7 flex justify-center items-center min-h-[380px] bg-slate-50 rounded-xl border border-slate-200 p-4">
+              {mapStatus === "loading" && (
+                <div className="text-sm text-slate-500">Cargando límites departamentales de Uruguay...</div>
+              )}
 
-                  return (
-                    <g
-                      key={shape.department}
-                      onMouseEnter={() => setHoveredDept(shape.department)}
-                      onMouseLeave={() => setHoveredDept(null)}
-                      onClick={() => setDeptA(shape.department)}
-                      className="cursor-pointer transition-opacity duration-150"
-                    >
-                      <polygon
-                        points={shape.points}
-                        fill={fill}
-                        stroke={isSelected || isHovered ? "#0f172a" : "#ffffff"}
-                        strokeWidth={isSelected || isHovered ? "2.6" : "1.5"}
-                        strokeLinejoin="round"
-                      />
-                      <text
-                        x={shape.labelX}
-                        y={shape.labelY - 4}
-                        textAnchor="middle"
-                        fill={textColor}
-                        fontSize="8.5"
-                        fontWeight="700"
+              {mapStatus === "error" && (
+                <div className="text-sm text-slate-600 text-center space-y-2">
+                  <div className="font-semibold">No se pudo cargar la capa geográfica externa.</div>
+                  <div>Podés seleccionar cualquier departamento en el comparador o revisar la tabla de abajo.</div>
+                </div>
+              )}
+
+              {mapStatus === "ready" && (
+                <svg
+                  viewBox="0 0 520 540"
+                  className="w-full max-w-lg h-auto select-none"
+                  role="img"
+                  aria-label="Mapa departamental de Uruguay con proporciones HMD"
+                >
+                  {projectedFeatures.map((item) => {
+                    const prop = item.data ? item.data.proportion : 0.776;
+                    const isSelected = deptA === item.deptName || deptB === item.deptName;
+                    const isHovered = hoveredDept === item.deptName;
+                    const fill = getColorByProportion(prop);
+                    const textColor = getTextColor(prop);
+                    const [cx, cy] = item.centroid;
+
+                    return (
+                      <g
+                        key={item.id}
+                        onMouseEnter={() => setHoveredDept(item.deptName)}
+                        onMouseLeave={() => setHoveredDept(null)}
+                        onClick={() => item.data && setDeptA(item.deptName)}
+                        className="cursor-pointer"
                       >
-                        {shape.department}
-                      </text>
-                      <text
-                        x={shape.labelX}
-                        y={shape.labelY + 7}
-                        textAnchor="middle"
-                        fill={textColor}
-                        fontSize="8"
-                        fontFamily="monospace"
-                      >
-                        {(data.proportion * 100).toFixed(1)}%
-                      </text>
-                    </g>
-                  );
-                })}
-              </svg>
+                        <path
+                          d={item.d}
+                          fill={fill}
+                          stroke={isSelected || isHovered ? "#0f172a" : "#ffffff"}
+                          strokeWidth={isSelected || isHovered ? "2.2" : "1.1"}
+                          strokeLinejoin="round"
+                        />
+                        {item.deptName !== "Montevideo" && (
+                          <>
+                            <text
+                              x={cx}
+                              y={cy - 3}
+                              textAnchor="middle"
+                              fill={textColor}
+                              fontSize="8.5"
+                              fontWeight="700"
+                              pointerEvents="none"
+                            >
+                              {item.deptName}
+                            </text>
+                            {item.data && (
+                              <text
+                                x={cx}
+                                y={cy + 8}
+                                textAnchor="middle"
+                                fill={textColor}
+                                fontSize="8"
+                                fontFamily="monospace"
+                                pointerEvents="none"
+                              >
+                                {(item.data.proportion * 100).toFixed(1)}%
+                              </text>
+                            )}
+                          </>
+                        )}
+                      </g>
+                    );
+                  })}
+                </svg>
+              )}
             </div>
 
             <div className="lg:col-span-5 space-y-4">
@@ -394,7 +433,7 @@ export default function HogaresMipyme2025() {
 
               <div className="rounded-xl border border-slate-200 p-4 space-y-2">
                 <div className="text-xs font-semibold uppercase tracking-wider text-slate-600">
-                  Escala de Proporción HMD (Viridis)
+                  Escala de Proporción HMD
                 </div>
                 <div className="space-y-1.5 text-xs">
                   <div className="flex items-center gap-2">
