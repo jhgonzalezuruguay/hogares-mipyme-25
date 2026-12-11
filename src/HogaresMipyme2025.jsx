@@ -30,6 +30,123 @@ const DEPARTMENTS_DATA = [
   { department: "Flores", proportion: 0.6636569, se: 0.044876966, ciLow: 0.5756980, ciHigh: 0.7516157, profile: "Outlier / mayor error estándar" },
 ];
 
+const URUGUAY_MAP_SHAPES = [
+  {
+    department: "Artigas",
+    labelX: 145,
+    labelY: 56,
+    points: "88,42 152,20 198,64 166,92 84,84",
+  },
+  {
+    department: "Salto",
+    labelX: 138,
+    labelY: 118,
+    points: "84,84 166,92 192,144 74,148",
+  },
+  {
+    department: "Rivera",
+    labelX: 238,
+    labelY: 118,
+    points: "198,64 282,118 256,162 192,144 166,92",
+  },
+  {
+    department: "Paysandú",
+    labelX: 134,
+    labelY: 182,
+    points: "74,148 192,144 184,214 68,214",
+  },
+  {
+    department: "Tacuarembó",
+    labelX: 230,
+    labelY: 194,
+    points: "192,144 256,162 284,234 184,236 184,214",
+  },
+  {
+    department: "Cerro Largo",
+    labelX: 326,
+    labelY: 204,
+    points: "282,118 378,194 344,248 284,234 256,162",
+  },
+  {
+    department: "Río Negro",
+    labelX: 114,
+    labelY: 252,
+    points: "68,214 184,214 176,282 58,284",
+  },
+  {
+    department: "Durazno",
+    labelX: 218,
+    labelY: 266,
+    points: "184,236 284,234 274,292 176,282",
+  },
+  {
+    department: "Treinta y Tres",
+    labelX: 326,
+    labelY: 274,
+    points: "284,234 344,248 372,294 274,292",
+  },
+  {
+    department: "Soriano",
+    labelX: 98,
+    labelY: 318,
+    points: "58,284 142,282 142,350 64,352",
+  },
+  {
+    department: "Flores",
+    labelX: 168,
+    labelY: 318,
+    points: "142,282 196,284 196,350 142,350",
+  },
+  {
+    department: "Florida",
+    labelX: 232,
+    labelY: 328,
+    points: "196,284 274,292 262,368 196,368 196,350",
+  },
+  {
+    department: "Lavalleja",
+    labelX: 294,
+    labelY: 334,
+    points: "274,292 324,294 322,376 262,368",
+  },
+  {
+    department: "Rocha",
+    labelX: 356,
+    labelY: 344,
+    points: "324,294 372,294 394,368 338,396 322,376",
+  },
+  {
+    department: "Colonia",
+    labelX: 102,
+    labelY: 382,
+    points: "64,352 146,350 146,412 76,408",
+  },
+  {
+    department: "San José",
+    labelX: 172,
+    labelY: 384,
+    points: "146,350 196,350 196,416 146,412",
+  },
+  {
+    department: "Canelones",
+    labelX: 234,
+    labelY: 392,
+    points: "196,368 268,368 268,416 218,416 196,404",
+  },
+  {
+    department: "Montevideo",
+    labelX: 204,
+    labelY: 422,
+    points: "196,404 218,416 212,432 192,428",
+  },
+  {
+    department: "Maldonado",
+    labelX: 302,
+    labelY: 396,
+    points: "268,368 322,376 338,396 306,424 268,416",
+  },
+];
+
 function clampProb(p) {
   return Math.min(Math.max(p, 0.0001), 0.9999);
 }
@@ -44,11 +161,45 @@ function toOdds(p) {
   return c / (1 - c);
 }
 
+function getViridisLikeColor(proportion) {
+  // Escala continua inspirada en el gráfico R (amarillo en ~66% -> verde/turquesa -> violeta oscuro en ~88%)
+  const minP = 0.663;
+  const maxP = 0.881;
+  const t = Math.min(Math.max((proportion - minP) / (maxP - minP), 0), 1);
+
+  if (t < 0.25) {
+    return "#fde725"; // ~66% - 71% (Flores)
+  }
+  if (t < 0.45) {
+    return "#5ec962"; // ~72% - 76% (Montevideo, Rocha, Durazno)
+  }
+  if (t < 0.65) {
+    return "#21918c"; // ~77% - 80% (San José, Rivera, Lavalleja, Canelones, Río Negro)
+  }
+  if (t < 0.85) {
+    return "#3b528b"; // ~81% - 84.5% (Treinta y Tres, Colonia, Salto, Artigas, Paysandú, Tacuarembó, Florida, Cerro Largo)
+  }
+  return "#440154"; // >85% (Maldonado, Soriano)
+}
+
+function getTextColorForFill(proportion) {
+  return proportion >= 0.76 ? "#ffffff" : "#0f172a";
+}
+
 export default function HogaresMipyme2025() {
   const [sortBy, setSortBy] = useState("proportion_desc");
   const [filterText, setFilterText] = useState("");
   const [deptA, setDeptA] = useState("Soriano");
   const [deptB, setDeptB] = useState("Montevideo");
+  const [hoveredDept, setHoveredDept] = useState(null);
+
+  const deptByName = useMemo(() => {
+    const map = {};
+    DEPARTMENTS_DATA.forEach((d) => {
+      map[d.department] = d;
+    });
+    return map;
+  }, []);
 
   const sortedDepartments = useMemo(() => {
     const query = filterText.trim().toLowerCase();
@@ -77,6 +228,8 @@ export default function HogaresMipyme2025() {
     [deptB]
   );
 
+  const activeMapDept = hoveredDept ? deptByName[hoveredDept] : itemA;
+
   const oddsA = toOdds(itemA.proportion);
   const oddsB = toOdds(itemB.proportion);
   const logOddsA = toLogOdds(itemA.proportion);
@@ -97,7 +250,7 @@ export default function HogaresMipyme2025() {
                 Hogares Mipyme Dependientes (HMD) por Departamento
               </h1>
               <p className="text-sm text-slate-600 mt-1">
-                Estimaciones ponderadas con intervalos de confianza al 95%, error estándar y contraste Log-Odds / Odds Ratio.
+                Estimaciones ponderadas con intervalos de confianza al 95%, mapa departamental y contraste Log-Odds / Odds Ratio.
               </p>
             </div>
             <div className="bg-slate-100 rounded-xl px-4 py-3 text-xs text-slate-700 max-w-sm">
@@ -135,9 +288,145 @@ export default function HogaresMipyme2025() {
         </header>
 
         <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">
+                1. Mapa Departamental de Uruguay (Proporción HMD)
+              </h2>
+              <p className="text-sm text-slate-600">
+                Pasá el cursor sobre un departamento para ver su intervalo de confianza o hacé clic para cargarlo como Depto A en el comparador.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            <div className="lg:col-span-7 flex justify-center bg-slate-50 rounded-xl border border-slate-200 p-4">
+              <svg
+                viewBox="0 0 440 460"
+                className="w-full max-w-md h-auto select-none"
+                role="img"
+                aria-label="Mapa departamental de Uruguay con proporciones HMD"
+              >
+                {URUGUAY_MAP_SHAPES.map((shape) => {
+                  const data = deptByName[shape.department];
+                  if (!data) return null;
+                  const isSelected = deptA === shape.department || deptB === shape.department;
+                  const isHovered = hoveredDept === shape.department;
+                  const fill = getViridisLikeColor(data.proportion);
+                  const textColor = getTextColorForFill(data.proportion);
+
+                  return (
+                    <g
+                      key={shape.department}
+                      onMouseEnter={() => setHoveredDept(shape.department)}
+                      onMouseLeave={() => setHoveredDept(null)}
+                      onClick={() => setDeptA(shape.department)}
+                      className="cursor-pointer transition-opacity duration-150"
+                    >
+                      <polygon
+                        points={shape.points}
+                        fill={fill}
+                        stroke={isSelected || isHovered ? "#0f172a" : "#ffffff"}
+                        strokeWidth={isSelected || isHovered ? "2.6" : "1.5"}
+                        strokeLinejoin="round"
+                      />
+                      <text
+                        x={shape.labelX}
+                        y={shape.labelY - 4}
+                        textAnchor="middle"
+                        fill={textColor}
+                        fontSize="8.5"
+                        fontWeight="700"
+                      >
+                        {shape.department}
+                      </text>
+                      <text
+                        x={shape.labelX}
+                        y={shape.labelY + 7}
+                        textAnchor="middle"
+                        fill={textColor}
+                        fontSize="8"
+                        fontFamily="monospace"
+                      >
+                        {(data.proportion * 100).toFixed(1)}%
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
+
+            <div className="lg:col-span-5 space-y-4">
+              {activeMapDept && (
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-indigo-700">
+                      {hoveredDept ? "Departamento inspeccionado" : "Departamento seleccionado (Depto A)"}
+                    </span>
+                    <span className="text-xs font-mono bg-white px-2 py-0.5 rounded border border-indigo-100 text-indigo-800">
+                      ECH 2025
+                    </span>
+                  </div>
+                  <div className="text-2xl font-bold text-slate-900">{activeMapDept.department}</div>
+                  <div className="text-sm text-slate-600">{activeMapDept.profile}</div>
+                  <div className="grid grid-cols-2 gap-3 pt-2">
+                    <div className="bg-white rounded-lg p-3 border border-slate-200">
+                      <div className="text-xs text-slate-500">Proporción HMD</div>
+                      <div className="text-xl font-bold text-indigo-700">
+                        {(activeMapDept.proportion * 100).toFixed(1)}%
+                      </div>
+                    </div>
+                    <div className="bg-white rounded-lg p-3 border border-slate-200">
+                      <div className="text-xs text-slate-500">Error Estándar (SE)</div>
+                      <div className="text-xl font-bold text-slate-800">
+                        {(activeMapDept.se * 100).toFixed(2)}%
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-xs text-slate-700 pt-1">
+                    Intervalo de confianza 95%:{" "}
+                    <span className="font-mono font-semibold">
+                      [{(activeMapDept.ciLow * 100).toFixed(1)}% – {(activeMapDept.ciHigh * 100).toFixed(1)}%]
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <div className="rounded-xl border border-slate-200 p-4 space-y-2">
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  Escala de Proporción HMD (Viridis)
+                </div>
+                <div className="space-y-1.5 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="w-4 h-4 rounded" style={{ backgroundColor: "#440154" }} />
+                    <span>≥ 85,0% · Alta densidad (Soriano, Maldonado)</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-4 h-4 rounded" style={{ backgroundColor: "#3b528b" }} />
+                    <span>81,0% – 84,9% · Interior y litoral norte</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-4 h-4 rounded" style={{ backgroundColor: "#21918c" }} />
+                    <span>77,0% – 80,9% · Franja intermedia / metropolitana</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-4 h-4 rounded" style={{ backgroundColor: "#5ec962" }} />
+                    <span>72,0% – 76,9% · Montevideo, Rocha, Durazno</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-4 h-4 rounded border border-slate-300" style={{ backgroundColor: "#fde725" }} />
+                    <span>&lt; 72,0% · Outlier (Flores: 66,4%)</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-slate-900">1. Comparador Departamental (Log-Odds y Odds Ratio)</h2>
+              <h2 className="text-lg font-bold text-slate-900">2. Comparador Departamental (Log-Odds y Odds Ratio)</h2>
               <p className="text-sm text-slate-600">
                 Compará la chance relativa de que un hogar ocupado sea HMD entre dos departamentos.
               </p>
@@ -218,7 +507,7 @@ export default function HogaresMipyme2025() {
         <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-slate-900">2. Estimaciones Ponderadas por Departamento (19)</h2>
+              <h2 className="text-lg font-bold text-slate-900">3. Estimaciones Ponderadas por Departamento (19)</h2>
               <p className="text-sm text-slate-600">
                 Proporción HMD, error estándar (SE) e intervalo de confianza al 95% (IC 95%).
               </p>
