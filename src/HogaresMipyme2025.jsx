@@ -1,33 +1,35 @@
 import React, { useEffect, useMemo, useState } from "react";
 
 const DATASETS_BY_YEAR = {
-  2025: {
-    year: 2025,
-    source: "ECH 2025",
-    hmdProportion: 0.776,
-    nonHmdProportion: 0.224,
+  2023: {
+    year: 2023,
+    source: "ECH 2023",
+    hmdProportion: 0.7700194,
+    nonHmdProportion: 1 - 0.7700194,
+    natCiLow: 0.7632368,
+    natCiHigh: 0.7766646,
     universe: "Hogares con al menos un integrante ocupado",
     design: "ESTRED13 (estratos) + W_ANO (factores de expansión), svyciprop(..., method = 'logit', level = 0.95)",
     departments: [
-      { department: "Soriano", proportion: 0.8801165, se: 0.016436345, ciLow: 0.8479012, ciHigh: 0.9123317, regime: "Agro-comercial y turismo", profile: "Agro-comercial / servicios" },
-      { department: "Maldonado", proportion: 0.8779880, se: 0.009933738, ciLow: 0.8585178, ciHigh: 0.8974581, regime: "Agro-comercial y turismo", profile: "Turismo, comercio y servicios" },
-      { department: "Cerro Largo", proportion: 0.8453705, se: 0.017958945, ciLow: 0.8101710, ciHigh: 0.8805701, regime: "Interior / litoral alta densidad", profile: "Interior alta densidad Mipyme" },
-      { department: "Florida", proportion: 0.8347657, se: 0.021899497, ciLow: 0.7918427, ciHigh: 0.8776887, regime: "Interior / litoral alta densidad", profile: "Interior alta densidad Mipyme" },
-      { department: "Tacuarembó", proportion: 0.8276978, se: 0.019273521, ciLow: 0.7899217, ciHigh: 0.8654739, regime: "Interior / litoral alta densidad", profile: "Interior alta densidad Mipyme" },
-      { department: "Paysandú", proportion: 0.8226388, se: 0.016942046, ciLow: 0.7894324, ciHigh: 0.8558452, regime: "Interior / litoral alta densidad", profile: "Litoral / comercio y servicios" },
-      { department: "Artigas", proportion: 0.8194522, se: 0.022547839, ciLow: 0.7752584, ciHigh: 0.8636459, regime: "Interior / litoral alta densidad", profile: "Frontera / comercio y servicios" },
-      { department: "Salto", proportion: 0.8188233, se: 0.017185764, ciLow: 0.7851392, ciHigh: 0.8525074, regime: "Interior / litoral alta densidad", profile: "Litoral / agro y servicios" },
-      { department: "Colonia", proportion: 0.8176951, se: 0.017101301, ciLow: 0.7841765, ciHigh: 0.8512136, regime: "Interior / litoral alta densidad", profile: "Productivo / turístico / servicios" },
-      { department: "Treinta y Tres", proportion: 0.8159335, se: 0.025460684, ciLow: 0.7660305, ciHigh: 0.8658364, regime: "Interior / litoral alta densidad", profile: "Interior alta densidad Mipyme" },
-      { department: "Río Negro", proportion: 0.7935792, se: 0.022979149, ciLow: 0.7485401, ciHigh: 0.8386183, regime: "Matriz mixta intermedia", profile: "Litoral / matriz mixta" },
-      { department: "Canelones", proportion: 0.7899224, se: 0.009176329, ciLow: 0.7719368, ciHigh: 0.8079080, regime: "Matriz mixta intermedia", profile: "Área metropolitana / comercio e industria" },
-      { department: "Lavalleja", proportion: 0.7894452, se: 0.027037473, ciLow: 0.7364517, ciHigh: 0.8424386, regime: "Matriz mixta intermedia", profile: "Interior / matriz mixta" },
-      { department: "Rivera", proportion: 0.7888776, se: 0.020769357, ciLow: 0.7481697, ciHigh: 0.8295855, regime: "Matriz mixta intermedia", profile: "Frontera / comercio y servicios" },
-      { department: "San José", proportion: 0.7777124, se: 0.021126587, ciLow: 0.7363042, ciHigh: 0.8191205, regime: "Matriz mixta intermedia", profile: "Cercanía metropolitana / matriz mixta" },
-      { department: "Durazno", proportion: 0.7676928, se: 0.025063191, ciLow: 0.7185689, ciHigh: 0.8168166, regime: "Matriz mixta intermedia", profile: "Centro / matriz mixta" },
-      { department: "Rocha", proportion: 0.7649072, se: 0.021649401, ciLow: 0.7224744, ciHigh: 0.8073400, regime: "Matriz mixta intermedia", profile: "Costa / estacionalidad y servicios" },
-      { department: "Montevideo", proportion: 0.7248775, se: 0.005578120, ciLow: 0.7139444, ciHigh: 0.7358106, regime: "Administrativo metropolitano", profile: "Patrón administrativo metropolitano" },
-      { department: "Flores", proportion: 0.6636569, se: 0.044876966, ciLow: 0.5756980, ciHigh: 0.7516157, regime: "Outlier / alta especialización", profile: "Outlier / mayor error estándar" },
+      { department: "Artigas", proportion: 0.8848684, se: 0.020288388, ciLow: 0.8451032, ciHigh: 0.9246337, regime: "Agro-comercial y turismo", profile: "ECH 2023 · Frontera norte" },
+      { department: "Maldonado", proportion: 0.8732004, se: 0.010749144, ciLow: 0.8521321, ciHigh: 0.8942687, regime: "Agro-comercial y turismo", profile: "ECH 2023 · Turismo y servicios" },
+      { department: "Soriano", proportion: 0.8561253, se: 0.017987207, ciLow: 0.8208704, ciHigh: 0.8913802, regime: "Agro-comercial y turismo", profile: "ECH 2023 · Litoral / agro" },
+      { department: "Cerro Largo", proportion: 0.8409796, se: 0.017832340, ciLow: 0.8060282, ciHigh: 0.8759310, regime: "Interior / litoral alta densidad", profile: "ECH 2023 · Interior norte/este" },
+      { department: "Paysandú", proportion: 0.8398729, se: 0.017034421, ciLow: 0.8064854, ciHigh: 0.8732604, regime: "Interior / litoral alta densidad", profile: "ECH 2023 · Litoral" },
+      { department: "Rivera", proportion: 0.8337155, se: 0.018408298, ciLow: 0.7976353, ciHigh: 0.8697958, regime: "Interior / litoral alta densidad", profile: "ECH 2023 · Frontera norte" },
+      { department: "Florida", proportion: 0.8186478, se: 0.020820272, ciLow: 0.7778400, ciHigh: 0.8594555, regime: "Interior / litoral alta densidad", profile: "ECH 2023 · Centro-sur" },
+      { department: "Salto", proportion: 0.8126134, se: 0.017957536, ciLow: 0.7774166, ciHigh: 0.8478101, regime: "Interior / litoral alta densidad", profile: "ECH 2023 · Litoral norte" },
+      { department: "Durazno", proportion: 0.8012628, se: 0.023080538, ciLow: 0.7560250, ciHigh: 0.8465007, regime: "Matriz mixta intermedia", profile: "ECH 2023 · Centro" },
+      { department: "Colonia", proportion: 0.7973572, se: 0.017263866, ciLow: 0.7635200, ciHigh: 0.8311944, regime: "Matriz mixta intermedia", profile: "ECH 2023 · Litoral / productivo" },
+      { department: "Rocha", proportion: 0.7965674, se: 0.020321160, ciLow: 0.7567380, ciHigh: 0.8363969, regime: "Matriz mixta intermedia", profile: "ECH 2023 · Costa / este" },
+      { department: "Flores", proportion: 0.7954860, se: 0.031533646, ciLow: 0.7336801, ciHigh: 0.8572920, regime: "Matriz mixta intermedia", profile: "ECH 2023 · Centro" },
+      { department: "Tacuarembó", proportion: 0.7927970, se: 0.021454817, ciLow: 0.7507455, ciHigh: 0.8348484, regime: "Matriz mixta intermedia", profile: "ECH 2023 · Centro-norte" },
+      { department: "Río Negro", proportion: 0.7901187, se: 0.021740981, ciLow: 0.7475063, ciHigh: 0.8327310, regime: "Matriz mixta intermedia", profile: "ECH 2023 · Litoral" },
+      { department: "Treinta y Tres", proportion: 0.7811004, se: 0.025809782, ciLow: 0.7305132, ciHigh: 0.8316876, regime: "Matriz mixta intermedia", profile: "ECH 2023 · Este" },
+      { department: "San José", proportion: 0.7749969, se: 0.021043232, ciLow: 0.7337522, ciHigh: 0.8162417, regime: "Matriz mixta intermedia", profile: "ECH 2023 · Cercanía metropolitana" },
+      { department: "Canelones", proportion: 0.7717080, se: 0.009009647, ciLow: 0.7540491, ciHigh: 0.7893669, regime: "Administrativo metropolitano", profile: "ECH 2023 · Área metropolitana" },
+      { department: "Lavalleja", proportion: 0.7562519, se: 0.026732113, ciLow: 0.7038569, ciHigh: 0.8086468, regime: "Outlier / alta especialización", profile: "ECH 2023 · Este / interior" },
+      { department: "Montevideo", proportion: 0.7159630, se: 0.005692875, ciLow: 0.7048049, ciHigh: 0.7271210, regime: "Administrativo metropolitano", profile: "ECH 2023 · Patrón metropolitano" },
     ],
   },
   2024: {
@@ -35,6 +37,8 @@ const DATASETS_BY_YEAR = {
     source: "ECH 2024",
     hmdProportion: 0.770,
     nonHmdProportion: 0.230,
+    natCiLow: null,
+    natCiHigh: null,
     universe: "Hogares con al menos un integrante ocupado",
     design: "ESTRED13 (estratos) + W_ANO (factores de expansión), svyciprop(..., method = 'logit', level = 0.95)",
     departments: [
@@ -57,6 +61,37 @@ const DATASETS_BY_YEAR = {
       { department: "Rocha", proportion: 0.7461012, se: 0.022078528, ciLow: 0.7028272, ciHigh: 0.7893751, regime: "Administrativo metropolitano", profile: "ECH 2024 · Costa / este" },
       { department: "Montevideo", proportion: 0.7293548, se: 0.005642933, ciLow: 0.7182946, ciHigh: 0.7404149, regime: "Administrativo metropolitano", profile: "ECH 2024 · Patrón metropolitano" },
       { department: "Lavalleja", proportion: 0.7263259, se: 0.027489335, ciLow: 0.6724468, ciHigh: 0.7802050, regime: "Outlier / alta especialización", profile: "ECH 2024 · Este / interior" },
+    ],
+  },
+  2025: {
+    year: 2025,
+    source: "ECH 2025",
+    hmdProportion: 0.776,
+    nonHmdProportion: 0.224,
+    natCiLow: null,
+    natCiHigh: null,
+    universe: "Hogares con al menos un integrante ocupado",
+    design: "ESTRED13 (estratos) + W_ANO (factores de expansión), svyciprop(..., method = 'logit', level = 0.95)",
+    departments: [
+      { department: "Soriano", proportion: 0.8801165, se: 0.016436345, ciLow: 0.8479012, ciHigh: 0.9123317, regime: "Agro-comercial y turismo", profile: "Agro-comercial / servicios" },
+      { department: "Maldonado", proportion: 0.8779880, se: 0.009933738, ciLow: 0.8585178, ciHigh: 0.8974581, regime: "Agro-comercial y turismo", profile: "Turismo, comercio y servicios" },
+      { department: "Cerro Largo", proportion: 0.8453705, se: 0.017958945, ciLow: 0.8101710, ciHigh: 0.8805701, regime: "Interior / litoral alta densidad", profile: "Interior alta densidad Mipyme" },
+      { department: "Florida", proportion: 0.8347657, se: 0.021899497, ciLow: 0.7918427, ciHigh: 0.8776887, regime: "Interior / litoral alta densidad", profile: "Interior alta densidad Mipyme" },
+      { department: "Tacuarembó", proportion: 0.8276978, se: 0.019273521, ciLow: 0.7899217, ciHigh: 0.8654739, regime: "Interior / litoral alta densidad", profile: "Interior alta densidad Mipyme" },
+      { department: "Paysandú", proportion: 0.8226388, se: 0.016942046, ciLow: 0.7894324, ciHigh: 0.8558452, regime: "Interior / litoral alta densidad", profile: "Litoral / comercio y servicios" },
+      { department: "Artigas", proportion: 0.8194522, se: 0.022547839, ciLow: 0.7752584, ciHigh: 0.8636459, regime: "Interior / litoral alta densidad", profile: "Frontera / comercio y servicios" },
+      { department: "Salto", proportion: 0.8188233, se: 0.017185764, ciLow: 0.7851392, ciHigh: 0.8525074, regime: "Interior / litoral alta densidad", profile: "Litoral / agro y servicios" },
+      { department: "Colonia", proportion: 0.8176951, se: 0.017101301, ciLow: 0.7841765, ciHigh: 0.8512136, regime: "Interior / litoral alta densidad", profile: "Productivo / turístico / servicios" },
+      { department: "Treinta y Tres", proportion: 0.8159335, se: 0.025460684, ciLow: 0.7660305, ciHigh: 0.8658364, regime: "Interior / litoral alta densidad", profile: "Interior alta densidad Mipyme" },
+      { department: "Río Negro", proportion: 0.7935792, se: 0.022979149, ciLow: 0.7485401, ciHigh: 0.8386183, regime: "Matriz mixta intermedia", profile: "Litoral / matriz mixta" },
+      { department: "Canelones", proportion: 0.7899224, se: 0.009176329, ciLow: 0.7719368, ciHigh: 0.8079080, regime: "Matriz mixta intermedia", profile: "Área metropolitana / comercio e industria" },
+      { department: "Lavalleja", proportion: 0.7894452, se: 0.027037473, ciLow: 0.7364517, ciHigh: 0.8424386, regime: "Matriz mixta intermedia", profile: "Interior / matriz mixta" },
+      { department: "Rivera", proportion: 0.7888776, se: 0.020769357, ciLow: 0.7481697, ciHigh: 0.8295855, regime: "Matriz mixta intermedia", profile: "Frontera / comercio y servicios" },
+      { department: "San José", proportion: 0.7777124, se: 0.021126587, ciLow: 0.7363042, ciHigh: 0.8191205, regime: "Matriz mixta intermedia", profile: "Cercanía metropolitana / matriz mixta" },
+      { department: "Durazno", proportion: 0.7676928, se: 0.025063191, ciLow: 0.7185689, ciHigh: 0.8168166, regime: "Matriz mixta intermedia", profile: "Centro / matriz mixta" },
+      { department: "Rocha", proportion: 0.7649072, se: 0.021649401, ciLow: 0.7224744, ciHigh: 0.8073400, regime: "Matriz mixta intermedia", profile: "Costa / estacionalidad y servicios" },
+      { department: "Montevideo", proportion: 0.7248775, se: 0.005578120, ciLow: 0.7139444, ciHigh: 0.7358106, regime: "Administrativo metropolitano", profile: "Patrón administrativo metropolitano" },
+      { department: "Flores", proportion: 0.6636569, se: 0.044876966, ciLow: 0.5756980, ciHigh: 0.7516157, regime: "Outlier / alta especialización", profile: "Outlier / mayor error estándar" },
     ],
   },
 };
@@ -210,18 +245,18 @@ function buildPathAndCentroid(geometry, bounds) {
 }
 
 export default function HogaresMipyme2025() {
-  const [activeTab, setActiveTab] = useState("2025"); // "2025" | "2024" | "compare"
+  const [activeTab, setActiveTab] = useState("2023"); // "2023" | "2024" | "2025" | "compare"
   const [sortBy, setSortBy] = useState("proportion_desc");
   const [filterText, setFilterText] = useState("");
   const [selectedRegime, setSelectedRegime] = useState("Todos");
-  const [deptA, setDeptA] = useState("Soriano");
+  const [deptA, setDeptA] = useState("Artigas");
   const [deptB, setDeptB] = useState("Montevideo");
   const [hoveredDept, setHoveredDept] = useState(null);
   const [hoveredScatter, setHoveredScatter] = useState(null);
   const [geoFeatures, setGeoFeatures] = useState([]);
   const [mapStatus, setMapStatus] = useState("loading");
 
-  const currentYear = activeTab === "2024" ? 2024 : 2025;
+  const currentYear = activeTab === "2024" ? 2024 : activeTab === "2025" ? 2025 : 2023;
   const currentDataset = DATASETS_BY_YEAR[currentYear];
   const departmentsData = currentDataset.departments;
 
@@ -281,25 +316,34 @@ export default function HogaresMipyme2025() {
   }, [geoFeatures, deptByNorm]);
 
   const comparisonRows = useMemo(() => {
+    const map2023 = {};
     const map2024 = {};
+    DATASETS_BY_YEAR[2023].departments.forEach((d) => {
+      map2023[d.department] = d;
+    });
     DATASETS_BY_YEAR[2024].departments.forEach((d) => {
       map2024[d.department] = d;
     });
 
     return DATASETS_BY_YEAR[2025].departments.map((d25) => {
+      const d23 = map2023[d25.department];
       const d24 = map2024[d25.department];
+      const p23 = d23 ? d23.proportion : d25.proportion;
       const p24 = d24 ? d24.proportion : d25.proportion;
       const p25 = d25.proportion;
-      const deltaPp = (p25 - p24) * 100;
-      const or25vs24 = toOdds(p25) / toOdds(p24);
+      const delta24vs23 = (p24 - p23) * 100;
+      const delta25vs24 = (p25 - p24) * 100;
+      const delta25vs23 = (p25 - p23) * 100;
+      const or25vs23 = toOdds(p25) / toOdds(p23);
       return {
         department: d25.department,
+        p23,
         p24,
         p25,
-        deltaPp,
-        or25vs24,
-        ci24: d24 ? [d24.ciLow, d24.ciHigh] : [p24, p24],
-        ci25: [d25.ciLow, d25.ciHigh],
+        delta24vs23,
+        delta25vs24,
+        delta25vs23,
+        or25vs23,
       };
     });
   }, []);
@@ -401,7 +445,7 @@ export default function HogaresMipyme2025() {
           <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-                Encuesta Continua de Hogares · {activeTab === "compare" ? "ECH 2024 vs. ECH 2025" : currentDataset.source} · Uruguay
+                Encuesta Continua de Hogares · {activeTab === "compare" ? "ECH 2023, 2024 y 2025" : currentDataset.source} · Uruguay
               </p>
               <h1 className="text-2xl md:text-3xl font-bold text-slate-900 mt-1">
                 Hogares Mipyme Dependientes (HMD) por Departamento
@@ -418,18 +462,18 @@ export default function HogaresMipyme2025() {
             </div>
           </div>
 
-          {/* Pestañas ECH 2025 / ECH 2024 / Comparativa */}
+          {/* Pestañas ECH 2023 / ECH 2024 / ECH 2025 / Comparativa */}
           <div className="flex flex-wrap gap-2 mt-5 pt-4 border-t border-slate-100">
             <button
               type="button"
-              onClick={() => setActiveTab("2025")}
+              onClick={() => setActiveTab("2023")}
               className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
-                activeTab === "2025"
+                activeTab === "2023"
                   ? "bg-indigo-600 text-white"
                   : "bg-slate-100 text-slate-700 hover:bg-slate-200"
               }`}
             >
-              ECH 2025 (77,6%)
+              ECH 2023 (77,0%)
             </button>
             <button
               type="button"
@@ -444,6 +488,17 @@ export default function HogaresMipyme2025() {
             </button>
             <button
               type="button"
+              onClick={() => setActiveTab("2025")}
+              className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
+                activeTab === "2025"
+                  ? "bg-indigo-600 text-white"
+                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+              }`}
+            >
+              ECH 2025 (77,6%)
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab("compare")}
               className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
                 activeTab === "compare"
@@ -451,35 +506,43 @@ export default function HogaresMipyme2025() {
                   : "bg-slate-100 text-slate-700 hover:bg-slate-200"
               }`}
             >
-              Comparativa 2024 vs. 2025
+              Comparativa 2023 – 2025
             </button>
           </div>
 
           {activeTab === "compare" ? (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-5">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mt-5">
+              <div className="rounded-xl bg-slate-100 border border-slate-200 p-4">
+                <div className="text-xs font-medium text-slate-600">Nacional ECH 2023</div>
+                <div className="text-2xl font-bold text-slate-900 mt-1">
+                  {(DATASETS_BY_YEAR[2023].hmdProportion * 100).toFixed(1)}%
+                </div>
+                <div className="text-xs text-slate-500 mt-1">IC 95%: [76,3% – 77,7%]</div>
+              </div>
+
               <div className="rounded-xl bg-slate-100 border border-slate-200 p-4">
                 <div className="text-xs font-medium text-slate-600">Nacional ECH 2024</div>
-                <div className="text-3xl font-bold text-slate-900 mt-1">
+                <div className="text-2xl font-bold text-slate-900 mt-1">
                   {(DATASETS_BY_YEAR[2024].hmdProportion * 100).toFixed(1)}%
                 </div>
-                <div className="text-xs text-slate-600 mt-1">No-HMD: 23,0%</div>
+                <div className="text-xs text-slate-500 mt-1">No-HMD: 23,0%</div>
               </div>
 
               <div className="rounded-xl bg-indigo-50 border border-indigo-100 p-4">
                 <div className="text-xs font-medium text-indigo-700">Nacional ECH 2025</div>
-                <div className="text-3xl font-bold text-indigo-950 mt-1">
+                <div className="text-2xl font-bold text-indigo-950 mt-1">
                   {(DATASETS_BY_YEAR[2025].hmdProportion * 100).toFixed(1)}%
                 </div>
                 <div className="text-xs text-indigo-700 mt-1">No-HMD: 22,4%</div>
               </div>
 
               <div className="rounded-xl bg-emerald-50 border border-emerald-100 p-4">
-                <div className="text-xs font-medium text-emerald-700">Variación Nacional (2025 – 2024)</div>
-                <div className="text-3xl font-bold text-emerald-950 mt-1">
-                  +{((DATASETS_BY_YEAR[2025].hmdProportion - DATASETS_BY_YEAR[2024].hmdProportion) * 100).toFixed(1)} p.p.
+                <div className="text-xs font-medium text-emerald-700">Variación 2025 vs. 2023</div>
+                <div className="text-2xl font-bold text-emerald-950 mt-1">
+                  +{((DATASETS_BY_YEAR[2025].hmdProportion - DATASETS_BY_YEAR[2023].hmdProportion) * 100).toFixed(1)} p.p.
                 </div>
                 <div className="text-xs text-emerald-700 mt-1">
-                  OR nacional: {(toOdds(0.776) / toOdds(0.770)).toFixed(2)}x
+                  OR 25/23: {(toOdds(DATASETS_BY_YEAR[2025].hmdProportion) / toOdds(DATASETS_BY_YEAR[2023].hmdProportion)).toFixed(2)}x
                 </div>
               </div>
             </div>
@@ -492,7 +555,11 @@ export default function HogaresMipyme2025() {
                 <div className="text-3xl font-bold text-indigo-950 mt-1">
                   {(currentDataset.hmdProportion * 100).toFixed(1)}%
                 </div>
-                <div className="text-xs text-indigo-700 mt-1">Al menos 1 integrante ocupado en Mipyme</div>
+                <div className="text-xs text-indigo-700 mt-1">
+                  {currentDataset.natCiLow && currentDataset.natCiHigh
+                    ? `IC 95%: [${(currentDataset.natCiLow * 100).toFixed(1)}% – ${(currentDataset.natCiHigh * 100).toFixed(1)}%]`
+                    : "Al menos 1 integrante ocupado en Mipyme"}
+                </div>
               </div>
 
               <div className="rounded-xl bg-slate-100 border border-slate-200 p-4">
@@ -521,10 +588,10 @@ export default function HogaresMipyme2025() {
           <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
             <div>
               <h2 className="text-lg font-bold text-slate-900">
-                Comparativa Departamental: ECH 2024 vs. ECH 2025
+                Comparativa Departamental: ECH 2023 vs. ECH 2024 vs. ECH 2025
               </h2>
               <p className="text-sm text-slate-600">
-                Variación en puntos porcentuales (p.p.) y Odds Ratio (ECH 2025 / ECH 2024) en los 19 departamentos.
+                Evolución de la proporción HMD y variaciones en puntos porcentuales (p.p.) en los 19 departamentos.
               </p>
             </div>
 
@@ -533,27 +600,32 @@ export default function HogaresMipyme2025() {
                 <thead>
                   <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
                     <th className="py-2 pr-4">Departamento</th>
+                    <th className="py-2 px-3">ECH 2023</th>
                     <th className="py-2 px-3">ECH 2024</th>
                     <th className="py-2 px-3">ECH 2025</th>
-                    <th className="py-2 px-3">Diferencia (p.p.)</th>
-                    <th className="py-2 pl-3">Odds Ratio (25/24)</th>
+                    <th className="py-2 px-3">Δ 24–23</th>
+                    <th className="py-2 px-3">Δ 25–24</th>
+                    <th className="py-2 pl-3">Δ 25–23</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-mono text-xs sm:text-sm">
-                  {comparisonRows.map((row) => {
-                    const pos = row.deltaPp >= 0;
-                    return (
-                      <tr key={row.department} className="hover:bg-slate-50">
-                        <td className="py-2 pr-4 font-sans font-medium text-slate-900">{row.department}</td>
-                        <td className="py-2 px-3 text-slate-700">{(row.p24 * 100).toFixed(1)}%</td>
-                        <td className="py-2 px-3 font-semibold text-indigo-700">{(row.p25 * 100).toFixed(1)}%</td>
-                        <td className={`py-2 px-3 font-semibold ${pos ? "text-emerald-700" : "text-amber-700"}`}>
-                          {pos ? `+${row.deltaPp.toFixed(1)}` : row.deltaPp.toFixed(1)} p.p.
-                        </td>
-                        <td className="py-2 pl-3 text-slate-800">{row.or25vs24.toFixed(2)}x</td>
-                      </tr>
-                    );
-                  })}
+                  {comparisonRows.map((row) => (
+                    <tr key={row.department} className="hover:bg-slate-50">
+                      <td className="py-2 pr-4 font-sans font-medium text-slate-900">{row.department}</td>
+                      <td className="py-2 px-3 text-slate-700">{(row.p23 * 100).toFixed(1)}%</td>
+                      <td className="py-2 px-3 text-slate-700">{(row.p24 * 100).toFixed(1)}%</td>
+                      <td className="py-2 px-3 font-semibold text-indigo-700">{(row.p25 * 100).toFixed(1)}%</td>
+                      <td className={`py-2 px-3 ${row.delta24vs23 >= 0 ? "text-emerald-700" : "text-amber-700"}`}>
+                        {row.delta24vs23 >= 0 ? `+${row.delta24vs23.toFixed(1)}` : row.delta24vs23.toFixed(1)}
+                      </td>
+                      <td className={`py-2 px-3 ${row.delta25vs24 >= 0 ? "text-emerald-700" : "text-amber-700"}`}>
+                        {row.delta25vs24 >= 0 ? `+${row.delta25vs24.toFixed(1)}` : row.delta25vs24.toFixed(1)}
+                      </td>
+                      <td className={`py-2 pl-3 font-semibold ${row.delta25vs23 >= 0 ? "text-emerald-700" : "text-amber-700"}`}>
+                        {row.delta25vs23 >= 0 ? `+${row.delta25vs23.toFixed(1)}` : row.delta25vs23.toFixed(1)}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
