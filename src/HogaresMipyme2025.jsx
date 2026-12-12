@@ -168,7 +168,9 @@ function getTextColor(proportion) {
 function extractRings(geometry) {
   if (!geometry) return [];
   if (geometry.type === "Polygon") return geometry.coordinates;
-  if (geometry.type === "MultiPolygon") return geometry.coordinates.flat();
+  if (geometry.type === "MultiPolygon") {
+    return geometry.coordinates.flat();
+  }
   return [];
 }
 
@@ -210,42 +212,62 @@ function projectPoint([lon, lat], bounds, width = 520, height = 540, pad = 24) {
   return [x, y];
 }
 
-function buildPathAndCentroid(geometry, bounds) {
-  const rings = extractRings(geometry);
+function ringStats(ring, bounds) {
+  if (!ring || ring.length < 3) return { area: 0, centroid: [260, 270] };
+  const pts = ring.map(([lon, lat]) => projectPoint([lon, lat], bounds));
+  let twiceArea = 0;
+  let cx = 0;
+  let cy = 0;
+
+  for (let i = 0; i < pts.length; i++) {
+    const [x0, y0] = pts[i];
+    const [x1, y1] = pts[(i + 1) % pts.length];
+    const cross = x0 * y1 - x1 * y0;
+    twiceArea += cross;
+    cx += (x0 + x1) * cross;
+    cy += (y0 + y1) * cross;
+  }
+
+  const area = Math.abs(twiceArea) / 2;
+  if (Math.abs(twiceArea) < 1e-6) {
+    const avgX = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+    const avgY = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+    return { area, centroid: [avgX, avgY] };
+  }
+
+  return {
+    area,
+    centroid: [cx / (3 * twiceArea), cy / (3 * twiceArea)],
+  };
+}
+
+function buildCombinedDepartmentGeometry(features, bounds) {
   let d = "";
-  let bestArea = -1;
-  let centroid = [260, 270];
+  let maxArea = -1;
+  let mainCentroid = [260, 270];
 
-  rings.forEach((ring) => {
-    if (!ring.length) return;
-    let ringArea = 0;
-    let cx = 0;
-    let cy = 0;
-
-    ring.forEach(([lon, lat], idx) => {
-      const [x, y] = projectPoint([lon, lat], bounds);
-      d += `${idx === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)} `;
-      cx += x;
-      cy += y;
-      if (idx > 0) {
-        const [px, py] = projectPoint(ring[idx - 1], bounds);
-        ringArea += px * y - x * py;
+  features.forEach((feature) => {
+    const rings = extractRings(feature.geometry);
+    rings.forEach((ring) => {
+      if (!ring || ring.length < 3) return;
+      const stats = ringStats(ring, bounds);
+      if (stats.area > maxArea) {
+        maxArea = stats.area;
+        mainCentroid = stats.centroid;
       }
+      const cmds = ring.map(([lon, lat], idx) => {
+        const [x, y] = projectPoint([lon, lat], bounds);
+        return `${idx === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+      d += `${cmds.join(" ")} Z `;
     });
-    d += "Z ";
-
-    const absArea = Math.abs(ringArea) / 2;
-    if (absArea > bestArea && ring.length > 0) {
-      bestArea = absArea;
-      centroid = [cx / ring.length, cy / ring.length];
-    }
   });
 
-  return { d, centroid };
+  return { d, centroid: mainCentroid };
 }
 
 export default function HogaresMipyme2025() {
-  const [activeTab, setActiveTab] = useState("2023"); // "2023" | "2024" | "2025" | "compare"
+  const [activeTab, setActiveTab] = useState("2023");
   const [sortBy, setSortBy] = useState("proportion_desc");
   const [filterText, setFilterText] = useState("");
   const [selectedRegime, setSelectedRegime] = useState("Todos");
@@ -292,7 +314,9 @@ export default function HogaresMipyme2025() {
   const projectedFeatures = useMemo(() => {
     if (!geoFeatures.length) return [];
     const bounds = computeBounds(geoFeatures);
-    return geoFeatures.map((feature, idx) => {
+    const grouped = new Map();
+
+    geoFeatures.forEach((feature, idx) => {
       const props = feature.properties || {};
       const rawName =
         props.NOMBRE ||
@@ -302,13 +326,28 @@ export default function HogaresMipyme2025() {
         props.departamento ||
         props.DEPTO ||
         `Depto ${idx + 1}`;
-      const matched = deptByNorm[normalizeName(rawName)];
+      const norm = normalizeName(rawName);
+      const matched = deptByNorm[norm];
       const deptName = matched ? matched.department : rawName;
-      const { d, centroid } = buildPathAndCentroid(feature.geometry, bounds);
+      const key = matched ? normalizeName(matched.department) : norm;
+
+      if (!grouped.has(key)) {
+        grouped.set(key, {
+          key,
+          deptName,
+          data: matched || null,
+          features: [],
+        });
+      }
+      grouped.get(key).features.push(feature);
+    });
+
+    return Array.from(grouped.values()).map((entry) => {
+      const { d, centroid } = buildCombinedDepartmentGeometry(entry.features, bounds);
       return {
-        id: `${deptName}-${idx}`,
-        deptName,
-        data: matched || null,
+        id: entry.key,
+        deptName: entry.deptName,
+        data: entry.data,
         d,
         centroid,
       };
@@ -334,7 +373,6 @@ export default function HogaresMipyme2025() {
       const delta24vs23 = (p24 - p23) * 100;
       const delta25vs24 = (p25 - p24) * 100;
       const delta25vs23 = (p25 - p23) * 100;
-      const or25vs23 = toOdds(p25) / toOdds(p23);
       return {
         department: d25.department,
         p23,
@@ -343,7 +381,6 @@ export default function HogaresMipyme2025() {
         delta24vs23,
         delta25vs24,
         delta25vs23,
-        or25vs23,
       };
     });
   }, []);
@@ -440,7 +477,6 @@ export default function HogaresMipyme2025() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 p-4 md:p-8">
       <div className="max-w-6xl mx-auto space-y-6">
-        {/* ENCABEZADO, PESTAÑAS DE AÑO Y KPIs */}
         <header className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
           <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
             <div>
@@ -462,7 +498,6 @@ export default function HogaresMipyme2025() {
             </div>
           </div>
 
-          {/* Pestañas ECH 2023 / ECH 2024 / ECH 2025 / Comparativa */}
           <div className="flex flex-wrap gap-2 mt-5 pt-4 border-t border-slate-100">
             <button
               type="button"
@@ -632,7 +667,6 @@ export default function HogaresMipyme2025() {
           </section>
         ) : (
           <>
-            {/* 1. MAPA DEPARTAMENTAL REAL */}
             <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
               <div>
                 <h2 className="text-lg font-bold text-slate-900">
@@ -788,7 +822,6 @@ export default function HogaresMipyme2025() {
               </div>
             </section>
 
-            {/* 2. FOREST PLOT */}
             <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
                 <div>
@@ -885,7 +918,6 @@ export default function HogaresMipyme2025() {
               </div>
             </section>
 
-            {/* 3. DISPERSIÓN SE VS PROPORCIÓN & BRECHA NACIONAL */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
                 <div>
@@ -1069,7 +1101,6 @@ export default function HogaresMipyme2025() {
               </section>
             </div>
 
-            {/* 5. AGRUPACIÓN POR PERFIL TERRITORIAL */}
             <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
                 <div>
@@ -1157,7 +1188,6 @@ export default function HogaresMipyme2025() {
               </div>
             </section>
 
-            {/* 6. COMPARADOR LOG-ODDS Y ODDS RATIO */}
             <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                 <div>
@@ -1241,7 +1271,6 @@ export default function HogaresMipyme2025() {
               </div>
             </section>
 
-            {/* 7. TABLA COMPLETA REPRODUCIBLE */}
             <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                 <div>
