@@ -124,6 +124,14 @@ const REGIME_META = {
   },
 };
 
+// Rangos geográficos válidos aproximados [minLon, maxLon, minLat, maxLat] para filtrar polígonos/anillos mal etiquetados del GeoJSON
+const DEPT_GEO_BOUNDS = {
+  Rivera: [-56.4, -54.4, -32.1, -30.7],
+  CerroLargo: [-55.6, -53.1, -33.2, -31.5],
+  Rocha: [-54.8, -53.1, -34.8, -33.1],
+  TreintayTres: [-55.3, -53.3, -33.6, -32.5],
+};
+
 const GEOJSON_URL =
   "https://raw.githubusercontent.com/alotropico/uruguay.geo/master/uruguay.geojson";
 
@@ -174,6 +182,27 @@ function extractRings(geometry) {
   return [];
 }
 
+function isRingValidForDept(ring, deptKey) {
+  if (!ring || ring.length < 3) return false;
+  const bounds = DEPT_GEO_BOUNDS[deptKey];
+  if (!bounds) return true;
+  const [minLon, maxLon, minLat, maxLat] = bounds;
+  let sumLon = 0;
+  let sumLat = 0;
+  let count = 0;
+  ring.forEach(([lon, lat]) => {
+    if (typeof lon === "number" && typeof lat === "number") {
+      sumLon += lon;
+      sumLat += lat;
+      count += 1;
+    }
+  });
+  if (!count) return false;
+  const cLon = sumLon / count;
+  const cLat = sumLat / count;
+  return cLon >= minLon && cLon <= maxLon && cLat >= minLat && cLat <= maxLat;
+}
+
 function computeBounds(features) {
   let minLon = Infinity;
   let maxLon = -Infinity;
@@ -181,7 +210,17 @@ function computeBounds(features) {
   let maxLat = -Infinity;
 
   features.forEach((f) => {
-    const rings = extractRings(f.geometry);
+    const props = f.properties || {};
+    const rawName =
+      props.NOMBRE ||
+      props.nombre ||
+      props.NAME_1 ||
+      props.name ||
+      props.departamento ||
+      props.DEPTO ||
+      "";
+    const key = normalizeName(rawName);
+    const rings = extractRings(f.geometry).filter((r) => isRingValidForDept(r, key));
     rings.forEach((ring) => {
       ring.forEach(([lon, lat]) => {
         if (typeof lon === "number" && typeof lat === "number") {
@@ -241,15 +280,16 @@ function ringStats(ring, bounds) {
   };
 }
 
-function buildCombinedDepartmentGeometry(features, bounds) {
+function buildCombinedDepartmentGeometry(features, bounds, deptKey) {
   let d = "";
   let maxArea = -1;
-  let mainCentroid = [260, 270];
+  let mainCentroid = null;
 
   features.forEach((feature) => {
-    const rings = extractRings(feature.geometry);
+    const rings = extractRings(feature.geometry).filter((r) =>
+      isRingValidForDept(r, deptKey)
+    );
     rings.forEach((ring) => {
-      if (!ring || ring.length < 3) return;
       const stats = ringStats(ring, bounds);
       if (stats.area > maxArea) {
         maxArea = stats.area;
@@ -342,16 +382,22 @@ export default function HogaresMipyme2025() {
       grouped.get(key).features.push(feature);
     });
 
-    return Array.from(grouped.values()).map((entry) => {
-      const { d, centroid } = buildCombinedDepartmentGeometry(entry.features, bounds);
-      return {
-        id: entry.key,
-        deptName: entry.deptName,
-        data: entry.data,
-        d,
-        centroid,
-      };
-    });
+    return Array.from(grouped.values())
+      .map((entry) => {
+        const { d, centroid } = buildCombinedDepartmentGeometry(
+          entry.features,
+          bounds,
+          entry.key
+        );
+        return {
+          id: entry.key,
+          deptName: entry.deptName,
+          data: entry.data,
+          d,
+          centroid,
+        };
+      })
+      .filter((item) => Boolean(item.d) && Boolean(item.centroid));
   }, [geoFeatures, deptByNorm]);
 
   const comparisonRows = useMemo(() => {
