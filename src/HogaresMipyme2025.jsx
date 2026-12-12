@@ -124,14 +124,6 @@ const REGIME_META = {
   },
 };
 
-// Rangos geográficos válidos aproximados [minLon, maxLon, minLat, maxLat] para filtrar polígonos/anillos mal etiquetados del GeoJSON
-const DEPT_GEO_BOUNDS = {
-  Rivera: [-56.4, -54.4, -32.1, -30.7],
-  CerroLargo: [-55.6, -53.1, -33.2, -31.5],
-  Rocha: [-54.8, -53.1, -34.8, -33.1],
-  TreintayTres: [-55.3, -53.3, -33.6, -32.5],
-};
-
 const GEOJSON_URL =
   "https://raw.githubusercontent.com/alotropico/uruguay.geo/master/uruguay.geojson";
 
@@ -182,25 +174,29 @@ function extractRings(geometry) {
   return [];
 }
 
-function isRingValidForDept(ring, deptKey) {
-  if (!ring || ring.length < 3) return false;
-  const bounds = DEPT_GEO_BOUNDS[deptKey];
-  if (!bounds) return true;
-  const [minLon, maxLon, minLat, maxLat] = bounds;
+function ringLonLatCentroid(ring) {
   let sumLon = 0;
   let sumLat = 0;
   let count = 0;
-  ring.forEach(([lon, lat]) => {
+  (ring || []).forEach(([lon, lat]) => {
     if (typeof lon === "number" && typeof lat === "number") {
       sumLon += lon;
       sumLat += lat;
       count += 1;
     }
   });
-  if (!count) return false;
-  const cLon = sumLon / count;
-  const cLat = sumLat / count;
-  return cLon >= minLon && cLon <= maxLon && cLat >= minLat && cLat <= maxLat;
+  if (!count) return null;
+  return { lon: sumLon / count, lat: sumLat / count };
+}
+
+function isValidRingForDept(ring, deptKey) {
+  if (!ring || ring.length < 3) return false;
+  const c = ringLonLatCentroid(ring);
+  if (!c) return false;
+  if (deptKey === "rivera") {
+    return c.lat > -32.2 && c.lon < -54.2;
+  }
+  return true;
 }
 
 function computeBounds(features) {
@@ -220,7 +216,7 @@ function computeBounds(features) {
       props.DEPTO ||
       "";
     const key = normalizeName(rawName);
-    const rings = extractRings(f.geometry).filter((r) => isRingValidForDept(r, key));
+    const rings = extractRings(f.geometry).filter((r) => isValidRingForDept(r, key));
     rings.forEach((ring) => {
       ring.forEach(([lon, lat]) => {
         if (typeof lon === "number" && typeof lat === "number") {
@@ -280,30 +276,33 @@ function ringStats(ring, bounds) {
   };
 }
 
-function buildCombinedDepartmentGeometry(features, bounds, deptKey) {
-  let d = "";
+function buildPrimaryDepartmentGeometry(features, bounds, deptKey) {
+  let bestRing = null;
   let maxArea = -1;
   let mainCentroid = null;
 
   features.forEach((feature) => {
     const rings = extractRings(feature.geometry).filter((r) =>
-      isRingValidForDept(r, deptKey)
+      isValidRingForDept(r, deptKey)
     );
     rings.forEach((ring) => {
       const stats = ringStats(ring, bounds);
       if (stats.area > maxArea) {
         maxArea = stats.area;
+        bestRing = ring;
         mainCentroid = stats.centroid;
       }
-      const cmds = ring.map(([lon, lat], idx) => {
-        const [x, y] = projectPoint([lon, lat], bounds);
-        return `${idx === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
-      });
-      d += `${cmds.join(" ")} Z `;
     });
   });
 
-  return { d, centroid: mainCentroid };
+  if (!bestRing || !mainCentroid) return { d: "", centroid: null };
+
+  const cmds = bestRing.map(([lon, lat], idx) => {
+    const [x, y] = projectPoint([lon, lat], bounds);
+    return `${idx === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+
+  return { d: `${cmds.join(" ")} Z`, centroid: mainCentroid };
 }
 
 export default function HogaresMipyme2025() {
@@ -384,7 +383,7 @@ export default function HogaresMipyme2025() {
 
     return Array.from(grouped.values())
       .map((entry) => {
-        const { d, centroid } = buildCombinedDepartmentGeometry(
+        const { d, centroid } = buildPrimaryDepartmentGeometry(
           entry.features,
           bounds,
           entry.key
