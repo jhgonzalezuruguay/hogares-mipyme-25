@@ -340,7 +340,10 @@ export default function HogaresMipyme2025() {
               <h1 className="text-2xl md:text-3xl font-bold text-slate-900 mt-1">
                 Hogares Mipyme Dependientes (HMD) por Departamento
               </h1>
-              <p className="text-sm text-slate-600 mt-1">
+              <p className="text-sm text-slate-700 mt-2 bg-indigo-50/70 border border-indigo-100 rounded-lg px-3 py-2">
+                <strong>¿Qué es un Hogar Mipyme Dependiente (HMD)?</strong> Es todo hogar con al menos un integrante ocupado que trabaja en el sector de las micro, pequeñas y medianas empresas (Mipymes), sobre el universo de hogares con al menos un miembro ocupado en Uruguay.
+              </p>
+              <p className="text-sm text-slate-600 mt-1.5">
                 Análisis exploratorio ponderado: mapa coroplético, intervalos de confianza (IC 95%), precisión muestral y regímenes territoriales.
               </p>
             </div>
